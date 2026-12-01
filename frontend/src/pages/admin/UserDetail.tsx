@@ -44,6 +44,7 @@ import { Segmented } from '@/components/admin/Segmented';
 import { Donut } from '@/components/admin/Donut';
 import { Timeline, type TimelineEntry } from '@/components/admin/Timeline';
 import { AdminTabs } from '@/components/admin/AdminTabs';
+import { MonthlyReportDialog } from '@/components/admin/MonthlyReportDialog';
 import { DangerRow } from '@/components/admin/DangerRow';
 import { TabContexto } from '@/components/admin/rutinas/TabContexto';
 import {
@@ -1099,6 +1100,13 @@ function ProgresionTab({ user }: { user: AdminUser }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border bg-card">
+      <div className="flex items-center justify-end border-b border-border px-[18px] py-2">
+        <MonthlyReportDialog
+          userId={user.id}
+          athleteName={user.name ?? user.email}
+          runs={runs}
+        />
+      </div>
       <div className="flex items-center justify-between border-b border-border bg-muted/30 px-[18px] py-3">
         <button
           type="button"
