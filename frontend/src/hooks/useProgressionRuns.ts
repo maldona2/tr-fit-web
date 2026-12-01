@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 export interface ProgressionBump {
   exercise_id: number;
   exercise_name: string;
+  muscle_group: string | null;
   from_kg: number | null;
   to_kg: number | null;
   reps_from: string | null;

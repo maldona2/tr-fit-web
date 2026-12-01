@@ -32,6 +32,10 @@ import {
   setAthleteWeight,
   AdminError,
 } from '../services/admin.service.js';
+import {
+  reportNotesInput,
+  writeReportNotes,
+} from '../services/report-notes.service.js';
 import { getLoggedSessions } from '../services/logged-sessions.service.js';
 import { sendAccountApprovedEmail } from '../services/email.service.js';
 import logger from '../utils/logger.js';
@@ -238,13 +242,16 @@ router.get('/users/:id/progression', async (req: Request, res: Response) => {
   const ids = [
     ...new Set(runs.flatMap((r) => r.weights_bumped.map((b) => b.exercise_id))),
   ];
-  const names = new Map<number, string>();
+  const names = new Map<number, { name: string; muscle_group: string }>();
   if (ids.length) {
-    const nameR = await pool.query<{ id: number; name: string }>(
-      `SELECT id, name FROM exercises WHERE id = ANY($1)`,
-      [ids]
-    );
-    for (const e of nameR.rows) names.set(e.id, e.name);
+    const nameR = await pool.query<{
+      id: number;
+      name: string;
+      muscle_group: string;
+    }>(`SELECT id, name, muscle_group FROM exercises WHERE id = ANY($1)`, [
+      ids,
+    ]);
+    for (const e of nameR.rows) names.set(e.id, e);
   }
 
   // Principals follow the periodization (not the cron), so the run never
@@ -311,11 +318,24 @@ router.get('/users/:id/progression', async (req: Request, res: Response) => {
       ...r,
       weights_bumped: r.weights_bumped.map((b) => ({
         ...b,
-        exercise_name: names.get(b.exercise_id) ?? `#${b.exercise_id}`,
+        exercise_name: names.get(b.exercise_id)?.name ?? `#${b.exercise_id}`,
+        muscle_group: names.get(b.exercise_id)?.muscle_group ?? null,
       })),
       principals: principalsByWeek.get(r.from_week) ?? [],
     }))
   );
+});
+
+// AI draft of the "Notas del entrenador" for the monthly report PDF.
+router.post('/users/:id/report-notes', async (req: Request, res: Response) => {
+  const parsed = reportNotesInput.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'invalid_body' });
+  try {
+    res.json({ notes: await writeReportNotes(parsed.data) });
+  } catch (err) {
+    logger.error({ err }, 'report-notes: generation failed');
+    res.status(502).json({ error: 'ai_failed' });
+  }
 });
 
 // Log of the automatic exercise rotation (one accessory every 2 program weeks).
