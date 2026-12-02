@@ -18,6 +18,7 @@ import {
   buildMonthlyReport,
   printReport,
   renderReportHtml,
+  reportNotesPayload,
 } from '@/lib/monthlyReport';
 import type { ProgressionRun } from '@/hooks/useProgressionRuns';
 
@@ -47,19 +48,7 @@ export function MonthlyReportDialog({
     try {
       const r = await api.post<{ notes: string }>(
         `/admin/users/${userId}/report-notes`,
-        {
-          athlete_name: report.athleteName,
-          period: report.period,
-          compliance: report.compliance,
-          groups: report.groups.map((g) => ({
-            group: g.group,
-            rows: g.rows.map(({ exercise, load, progression }) => ({
-              exercise,
-              load,
-              progression,
-            })),
-          })),
-        }
+        reportNotesPayload(report)
       );
       setNotes(r.data.notes);
     } catch {
@@ -77,7 +66,6 @@ export function MonthlyReportDialog({
     }
   }
 
-  const exercises = report.groups.reduce((n, g) => n + g.rows.length, 0);
 
   return (
     <Dialog>
@@ -90,7 +78,7 @@ export function MonthlyReportDialog({
         <DialogHeader>
           <DialogTitle>Informe mensual · {report.period}</DialogTitle>
           <DialogDescription>
-            Últimas {REPORT_WEEKS} semanas · {exercises} ejercicios ·
+            Últimas {REPORT_WEEKS} semanas · {report.rows.length} ejercicios ·
             Cumplimiento {report.complianceLabel}
           </DialogDescription>
         </DialogHeader>

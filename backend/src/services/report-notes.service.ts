@@ -15,22 +15,20 @@ export const reportNotesInput = z.object({
   athlete_name: z.string().max(120),
   period: z.string().max(60),
   compliance: z.number().min(0).max(1).nullable(),
-  groups: z
+  attendance: z
+    .object({ done: z.number().int().min(0), planned: z.number().int().min(0) })
+    .nullable(),
+  rpe_avg: z.number().min(0).max(10).nullable(),
+  weeks: z.array(z.string().max(20)).max(8),
+  rows: z
     .array(
       z.object({
-        group: z.string().max(60),
-        rows: z
-          .array(
-            z.object({
-              exercise: z.string().max(160),
-              load: z.string().max(60),
-              progression: z.string().max(60),
-            })
-          )
-          .max(40),
+        exercise: z.string().max(160),
+        weeks: z.array(z.string().max(80)).max(8),
+        balance: z.string().max(80),
       })
     )
-    .max(20),
+    .max(60),
 });
 export type ReportNotesInput = z.infer<typeof reportNotesInput>;
 
@@ -38,12 +36,14 @@ const SYSTEM_PROMPT = `Sos Tato Robles, entrenador de TR FIT (Argentina). Escrib
 
 Estilo: argentino, cercano, motivador, voseo, con modismos ("chango", "al toque", "hermano", "metiéndole"). Nada de emojis ni markdown.
 
-Estructura (texto plano, 2 párrafos + una frase final):
-1. Felicitá o empujá según el cumplimiento (alto = elogio; bajo = exigí más constancia sin retar). Mencioná 1-2 cargas destacadas reales.
-2. Explicá los ajustes del bloque: donde subió la carga y bajaron las reps es un salto de fuerza para asimilar el peso nuevo; donde subieron reps/volumen es para seguir sumando estímulo. Usá ejercicios y números reales del informe.
+Recibís, por ejercicio, lo que hizo cada semana (carga × reps) y un balance del mes; además cumplimiento, asistencia (sesiones hechas / planificadas) y RPE promedio (esfuerzo percibido 1-10).
+
+Estructura (texto plano, 2 párrafos cortos + una frase final; va arriba del informe como "destacado del mes"):
+1. Constancia: valorá el cumplimiento y la asistencia (alta = elogio; baja = pedí más constancia sin retar). Leé el RPE promedio: ~7-8 es esfuerzo bien gestionado; 9+ es mucho esfuerzo (cuidar la fatiga); <6 hay margen para apretar más.
+2. Progreso: mencioná 2-3 logros concretos con números reales (subidas de carga en principales, repes ganadas). Si algo bajó de carga, explicalo como ajuste o descarga, sin dramatizar.
 3. Cerrá con una frase corta de aliento que termine en "TR FIT."
 
-Usá sólo los datos provistos; no inventes ejercicios ni números. Máximo 130 palabras. Dirigite al alumno por su primer nombre (o apodo corto natural).`;
+Usá sólo los datos provistos; no inventes ejercicios ni números. Máximo 120 palabras. Dirigite al alumno por su primer nombre (o apodo corto natural).`;
 
 export async function writeReportNotes(input: ReportNotesInput): Promise<string> {
   if (env.EXTERNAL_EFFECTS_ENABLED === 'false') {
