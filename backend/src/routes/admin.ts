@@ -263,19 +263,27 @@ router.get('/users/:id/progression', async (req: Request, res: Response) => {
     Array<{
       exercise_id: number;
       exercise_name: string;
+      muscle_group: string;
       sets: Array<{ value: number | null; unit: string | null; reps: number }>;
     }>
   >();
+  // Per program week: finished sessions and average logged RPE (monthly report).
+  const weekStats = new Map<
+    number,
+    { sessions_done: number; rpe_avg: number | null }
+  >();
+  let sessionsPlanned: number | null = null;
   if (weeks.length) {
     const { rows } = await pool.query<{
       week: number;
       exercise_id: number;
       exercise_name: string;
+      muscle_group: string;
       value: string | null;
       unit: string | null;
       reps: number;
     }>(
-      `SELECT sl.week, sl.exercise_id, e.name AS exercise_name,
+      `SELECT sl.week, sl.exercise_id, e.name AS exercise_name, e.muscle_group,
               COALESCE(sl.value, sl.weight_kg)::text AS value,
               COALESCE(sl.unit, 'kg') AS unit, sl.reps
          FROM set_logs sl
@@ -300,6 +308,7 @@ router.get('/users/:id/progression', async (req: Request, res: Response) => {
         ex = {
           exercise_id: row.exercise_id,
           exercise_name: row.exercise_name,
+          muscle_group: row.muscle_group,
           sets: [],
         };
         list.push(ex);
@@ -311,6 +320,32 @@ router.get('/users/:id/progression', async (req: Request, res: Response) => {
       });
       principalsByWeek.set(row.week, list);
     }
+
+    // ponytail: keyed by program_week like the principals above; a program
+    // reset that reuses week numbers would merge both passes.
+    const stats = await pool.query<{
+      week: number;
+      sessions_done: number;
+      rpe_avg: number | null;
+    }>(
+      `SELECT s.program_week AS week,
+              COUNT(DISTINCT s.id)::int AS sessions_done,
+              ROUND(AVG(sl.rpe), 1)::float8 AS rpe_avg
+         FROM session_logs s
+         LEFT JOIN set_logs sl
+           ON sl.session_log_id = s.id AND sl.completed AND sl.rpe IS NOT NULL
+        WHERE s.athlete_id = $1
+          AND s.finished_at IS NOT NULL
+          AND s.program_week = ANY($2::int[])
+        GROUP BY s.program_week`,
+      [req.params.id, weeks]
+    );
+    for (const row of stats.rows) weekStats.set(row.week, row);
+    const plan = await pool.query<{ days_per_week: number }>(
+      `SELECT days_per_week FROM athlete_profiles WHERE user_id = $1`,
+      [req.params.id]
+    );
+    sessionsPlanned = plan.rows[0]?.days_per_week ?? null;
   }
 
   res.json(
@@ -322,6 +357,9 @@ router.get('/users/:id/progression', async (req: Request, res: Response) => {
         muscle_group: names.get(b.exercise_id)?.muscle_group ?? null,
       })),
       principals: principalsByWeek.get(r.from_week) ?? [],
+      sessions_done: weekStats.get(r.from_week)?.sessions_done ?? 0,
+      sessions_planned: sessionsPlanned,
+      rpe_avg: weekStats.get(r.from_week)?.rpe_avg ?? null,
     }))
   );
 });

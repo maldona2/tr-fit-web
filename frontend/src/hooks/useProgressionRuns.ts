@@ -14,6 +14,7 @@ export interface ProgressionBump {
 export interface PrincipalWeek {
   exercise_id: number;
   exercise_name: string;
+  muscle_group: string | null;
   sets: Array<{ value: number | null; unit: string | null; reps: number }>;
 }
 
@@ -26,6 +27,10 @@ export interface ProgressionRun {
   weights_bumped: ProgressionBump[];
   // What the athlete lifted on the main exercises during from_week.
   principals: PrincipalWeek[];
+  // Finished sessions and average logged RPE during from_week.
+  sessions_done: number;
+  sessions_planned: number | null;
+  rpe_avg: number | null;
   status: 'success' | 'partial' | 'failed' | 'skipped';
   error_message: string | null;
 }
