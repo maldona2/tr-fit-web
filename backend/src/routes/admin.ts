@@ -229,7 +229,7 @@ router.get('/users/:id/progression', async (req: Request, res: Response) => {
     status: string;
     error_message: string | null;
   }>(
-    `SELECT id, ran_at, from_week, to_week, compliance,
+    `SELECT id, ran_at, from_week, to_week, compliance::float8 AS compliance,
             weights_bumped, status, error_message
        FROM progression_runs
       WHERE athlete_id = $1
