@@ -55,7 +55,17 @@ export async function writeReportNotes(input: ReportNotesInput): Promise<string>
     model: env.OPENAI_MODEL,
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: JSON.stringify(input) },
+      {
+        role: 'user',
+        // As a percentage: the model read the raw ratio 1 (= 100%) as "low".
+        content: JSON.stringify({
+          ...input,
+          compliance:
+            input.compliance === null
+              ? null
+              : `${Math.round(input.compliance * 100)}%`,
+        }),
+      },
     ],
     ...(fixedTemp ? {} : { temperature: 0.7 }),
   });
