@@ -292,7 +292,7 @@ function e1rmChart(r: MonthlyReport): string {
   if (!r.e1rm.length) return '';
   const Wd = 340;
   const H = 170;
-  const pad = { l: 30, r: 14, t: 14, b: 22 };
+  const pad = { l: 30, r: 22, t: 14, b: 22 };
   const vals = r.e1rm.flatMap((s) => s.points.filter((p): p is number => p !== null));
   const max = Math.ceil((Math.max(...vals) * 1.1) / 10) * 10 || 10;
   const n = r.weeks.length;
@@ -408,7 +408,14 @@ export function renderReportHtml(
     --ok: hsl(173 58% 39%); --ok-tint: hsl(173 58% 39% / 0.14);
     --warn: hsl(38 92% 40%); --warn-tint: hsl(38 92% 50% / 0.16);
   }
-  @page { size: A4; margin: 12mm 10mm; }
+  /* Margins live in the layout: the print dialog's "Margins: None" overrides
+     @page. The table header/footer groups repeat on every printed page. */
+  @page { size: A4; margin: 0; }
+  .sheet { display: table; width: 100%; table-layout: fixed; }
+  .sheet-top { display: table-header-group; break-inside: avoid; }
+  .sheet-bottom { display: table-footer-group; break-inside: avoid; }
+  .sheet-top div, .sheet-bottom div { height: 14mm; }
+  .sheet-body { padding: 0 14mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { margin: 0; color: var(--fg); font: 12px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
   .eyebrow { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .18em; color: var(--muted-fg); }
@@ -428,7 +435,7 @@ export function renderReportHtml(
   .notes { margin-top: 10px; border-radius: 10px; background: var(--muted); border-left: 3px solid var(--brand); padding: 12px 14px; page-break-inside: avoid; }
   .notes .eyebrow { color: var(--brand); }
   .notes p { margin: 6px 0 0; }
-  h2 { margin: 16px 0 8px; }
+  h2 { margin: 16px 0 8px; break-after: avoid; }
   .card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px; }
   th { background: var(--muted); text-align: left; padding: 7px 8px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted-fg); vertical-align: top; }
@@ -465,6 +472,7 @@ export function renderReportHtml(
   .fill.b-bajo { background: var(--warn); }
   footer { margin-top: 14px; text-align: center; }
 </style></head><body>
+<div class="sheet"><div class="sheet-top"><div></div></div><div class="sheet-body">
 <header>
   ${logoUrl ? `<img src="${esc(logoUrl)}" alt="">` : ''}
   <div><div class="eyebrow">Tato Robles · Nutrición y deporte</div><h1>TR FIT</h1></div>
@@ -488,6 +496,7 @@ ${paras ? `<div class="notes"><div class="eyebrow">Notas del entrenador</div>${p
 <h2 class="eyebrow">Análisis gráfico</h2>
 <div class="charts">${e1rmChart(r)}${balanceChart(r)}</div>
 <footer class="eyebrow">TR FIT</footer>
+</div><div class="sheet-bottom"><div></div></div></div>
 </body></html>`;
 }
 
