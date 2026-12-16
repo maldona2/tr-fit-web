@@ -97,6 +97,14 @@ describe('notifyUser', () => {
     expect(mockSendPush).toHaveBeenCalledTimes(1);
   });
 
+  it('delivers every sos_resolved, even within the same hour', async () => {
+    const { userId } = await makeAthleteWithToken('t-sos');
+    mockSendPush.mockResolvedValue('sent');
+    await notifyUser(userId, 'sos_resolved', { exerciseName: 'Sentadilla' });
+    await notifyUser(userId, 'sos_resolved', { exerciseName: 'Peso muerto' });
+    expect(mockSendPush).toHaveBeenCalledTimes(2);
+  });
+
   it('deletes push_tokens row when token_invalid', async () => {
     const { userId, token } = await makeAthleteWithToken('t4');
     mockSendPush.mockResolvedValueOnce('token_invalid');

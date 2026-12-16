@@ -20,6 +20,29 @@ import { notifyUser } from '../services/notification.service.js';
 const router = Router();
 router.use(requireAuth, requireAdmin);
 
+// Tell the athlete their coach handled the alert (SOS alerts only). Never
+// rejects, so routes can fire it without awaiting.
+async function notifySosResolved(alertId: string): Promise<void> {
+  try {
+    const r = await pool.query<{ athlete_id: string; exercise_name: string | null }>(
+      `SELECT ca.athlete_id, e.name AS exercise_name
+         FROM coach_alerts ca
+         LEFT JOIN exercises e ON e.id = ca.exercise_id
+        WHERE ca.id = $1 AND ca.type IN ('sos_pain', 'sos_machine')`,
+      [alertId],
+    );
+    const alert = r.rows[0];
+    if (!alert) return;
+    await notifyUser(
+      alert.athlete_id,
+      'sos_resolved',
+      alert.exercise_name ? { exerciseName: alert.exercise_name } : {},
+    );
+  } catch (e) {
+    logger.error({ err: e, alertId }, 'alert push notify failed');
+  }
+}
+
 router.get('/', async (req: Request, res: Response) => {
   const status = (req.query.status as string) || 'open';
   const type = req.query.type as string | undefined;
@@ -61,6 +84,7 @@ router.patch('/:id/read', async (req: Request, res: Response) => {
 router.patch('/:id/resolved', async (req: Request, res: Response) => {
   try {
     await markResolved(req.params.id, req.user!.id);
+    void notifySosResolved(req.params.id);
     return res.status(204).end();
   } catch (e) {
     if (e instanceof AlertError) return res.status(404).json({ error: 'not_found' });
@@ -73,27 +97,7 @@ router.post('/:id/resolve', async (req: Request, res: Response) => {
   if (!parsed.success) return res.status(400).json({ error: 'invalid_body' });
   try {
     await resolveAlert(req.params.id, req.user!.id, parsed.data);
-    // Push notification (fire-and-forget, SOS alerts only)
-    pool.query<{ athlete_id: string; exercise_id: number | null; type: string }>(
-      `SELECT athlete_id, exercise_id, type FROM coach_alerts WHERE id = $1`,
-      [req.params.id],
-    ).then(async (a) => {
-      if (!a.rows[0]) return;
-      if (a.rows[0].type !== 'sos_pain' && a.rows[0].type !== 'sos_machine') return;
-      let exerciseName: string | undefined;
-      if (a.rows[0].exercise_id) {
-        const ex = await pool.query<{ name: string }>(
-          `SELECT name FROM exercises WHERE id = $1`,
-          [a.rows[0].exercise_id],
-        );
-        exerciseName = ex.rows[0]?.name;
-      }
-      await notifyUser(
-        a.rows[0].athlete_id,
-        'sos_resolved',
-        exerciseName ? { exerciseName } : {},
-      );
-    }).catch((e) => logger.error({ err: e }, 'alert push notify failed'));
+    void notifySosResolved(req.params.id);
     const ctx = await getAlertContext(req.params.id, req.user!.id);
     return res.status(200).json(ctx.alert);
   } catch (e) {
