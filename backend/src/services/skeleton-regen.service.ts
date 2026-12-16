@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import pool from '../db/connect.js';
 import { generateRoutine } from './routine-generation.service.js';
 import { writePendingSkeleton } from './skeleton.service.js';
@@ -20,6 +21,28 @@ export class NoAthleteProfileError extends Error {
   }
 }
 
+/**
+ * Queues a regen job on the caller's transaction, which must already hold the
+ * athlete's advisory lock. Returns null when there is an active job
+ * (queued/running) or a pending_review skeleton awaiting the coach.
+ */
+export async function insertRegenJobIfIdle(
+  client: PoolClient,
+  athleteId: string,
+): Promise<string | null> {
+  const r = await client.query<{ id: string }>(
+    `INSERT INTO skeleton_regen_jobs (athlete_id, status)
+     SELECT $1, 'queued'
+      WHERE NOT EXISTS (SELECT 1 FROM skeleton_regen_jobs
+                         WHERE athlete_id = $1 AND status IN ('queued','running'))
+        AND NOT EXISTS (SELECT 1 FROM athlete_skeletons
+                         WHERE athlete_id = $1 AND status = 'pending_review')
+     RETURNING id`,
+    [athleteId],
+  );
+  return r.rows[0]?.id ?? null;
+}
+
 // Enqueue a background regeneration job. Rejects if the athlete already has an
 // active job (queued/running) or a pending_review skeleton awaiting the coach.
 export async function enqueueRegenJob(
@@ -38,27 +61,10 @@ export async function enqueueRegenJob(
       throw new NoAthleteProfileError(athleteId);
     }
 
-    const active = await client.query<{ exists: boolean }>(
-      `SELECT (
-         EXISTS(SELECT 1 FROM skeleton_regen_jobs
-                 WHERE athlete_id = $1 AND status IN ('queued','running'))
-         OR
-         EXISTS(SELECT 1 FROM athlete_skeletons
-                 WHERE athlete_id = $1 AND status = 'pending_review')
-       ) AS exists`,
-      [athleteId],
-    );
-    if (active.rows[0].exists) {
-      throw new PendingReviewExistsError();
-    }
-
-    const ins = await client.query<{ id: string }>(
-      `INSERT INTO skeleton_regen_jobs (athlete_id, status)
-       VALUES ($1, 'queued') RETURNING id`,
-      [athleteId],
-    );
+    const jobId = await insertRegenJobIfIdle(client, athleteId);
+    if (!jobId) throw new PendingReviewExistsError();
     await client.query('COMMIT');
-    return { jobId: ins.rows[0].id };
+    return { jobId };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;

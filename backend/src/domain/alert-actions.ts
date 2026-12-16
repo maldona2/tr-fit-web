@@ -27,7 +27,8 @@ export type AlertType =
   | 'membership_expiring'
   | 'membership_overdue'
   | 'sos_no_machine'
-  | 'program_reset';
+  | 'program_reset'
+  | 'program_cycle_end';
 
 export const ALERT_ACTION_MATRIX: Record<AlertType, AlertResolutionAction[]> = {
   sos_pain:            ['swap_exercise', 'skip_week', 'regen_skeleton', 'note_only'],
@@ -39,6 +40,7 @@ export const ALERT_ACTION_MATRIX: Record<AlertType, AlertResolutionAction[]> = {
   membership_overdue:  ['acknowledge', 'note_only'],
   sos_no_machine:      ['note_only'],
   program_reset:       ['note_only'],
+  program_cycle_end:   ['acknowledge', 'note_only'],
 };
 
 // Per-action payload schemas. Used by the resolve route to validate body.payload.

@@ -34,6 +34,7 @@ const MATRIX: Record<CoachAlert['type'], AlertResolutionAction[]> = {
   membership_overdue: ['acknowledge', 'note_only'],
   sos_no_machine: ['note_only'],
   program_reset: ['note_only'],
+  program_cycle_end: ['acknowledge', 'note_only'],
 };
 
 const ITEM_LABEL: Record<AlertResolutionAction, string> = {

@@ -101,8 +101,14 @@ export async function buildPlan(userId: string): Promise<PlanPayload> {
   }
 
   const logsR = await pool.query<{ program_week: number; day_of_week: number }>(
-    `SELECT program_week, day_of_week FROM session_logs
-       WHERE athlete_id = $1 AND finished_at IS NOT NULL`,
+    // De la semana actual en adelante sólo cuenta lo entrenado en este ciclo:
+    // si no, al reiniciar en la 1 el plan entero aparecía ya hecho.
+    `SELECT l.program_week, l.day_of_week
+       FROM session_logs l
+       LEFT JOIN athlete_program_state s ON s.athlete_id = l.athlete_id
+      WHERE l.athlete_id = $1 AND l.finished_at IS NOT NULL
+        AND (l.program_week < s.current_week
+             OR l.started_at >= COALESCE(s.program_reset_at, '-infinity'))`,
     [userId],
   );
   const doneSet = new Set<string>();

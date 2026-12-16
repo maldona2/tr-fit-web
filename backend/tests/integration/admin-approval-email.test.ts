@@ -15,6 +15,7 @@ jest.unstable_mockModule('../../src/services/email.service.js', () => ({
   sendVerifyEmail: noop(),
   sendPasswordResetEmail: noop(),
   sendCoachPainAlert: noop(),
+  sendCycleEndEmail: noop(),
   sendMembershipExpiringEmail: noop(),
   sendMembershipExpiredEmail: noop(),
   sendCommunityRevisionEmail: noop(),

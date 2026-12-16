@@ -254,6 +254,7 @@ export async function setProgramWeek(
       `UPDATE athlete_program_state
           SET current_week = $2,
               program_reset_at = NOW(),
+              cycle_completed_at = NULL,
               last_week_advanced_at = NOW(),
               rm_test_blocking = $3
         WHERE athlete_id = $1`,

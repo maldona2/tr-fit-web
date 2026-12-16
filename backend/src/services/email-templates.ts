@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { escapeHtml } from './mailer/templates.js';
 
 const brandColor = '#000';
 const brandName = 'TR Fit';
@@ -75,6 +76,29 @@ export function painAlertTemplate(opts: {
     <a href="${opts.alertUrl}"
        style="background:#b91c1c;color:#fff;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:600">
       Ver en dashboard
+    </a>
+  </p>`);
+}
+
+export function cycleEndTemplate(opts: {
+  athleteName: string;
+  completed: boolean;
+  url: string;
+}): string {
+  const name = escapeHtml(opts.athleteName);
+  const title = opts.completed
+    ? `${name} terminó la semana 30`
+    : `${name} llegó a la semana 30`;
+  const body = opts.completed
+    ? `En unos minutos vas a tener una rutina nueva en Rutinas pendientes. Revisala, cambiá lo que quieras y aprobala: al aprobarla, ${name} arranca un ciclo nuevo desde la semana 1.`
+    : `Es la última semana del ciclo. Cuando la termine, se genera una rutina nueva en Rutinas pendientes para que la revises. Por ahora no tenés que hacer nada.`;
+  return layout(`
+  <h2 style="margin:0 0 16px 0">${title}</h2>
+  <p style="line-height:1.6">${body}</p>
+  <p style="margin:24px 0">
+    <a href="${opts.url}"
+       style="background:${brandColor};color:#fff;padding:12px 20px;text-decoration:none;border-radius:6px;display:inline-block;font-weight:600">
+      ${opts.completed ? 'Ver rutinas pendientes' : 'Ver alertas'}
     </a>
   </p>`);
 }

@@ -16,6 +16,7 @@ const schema = z.object({
   EMAIL_LOGO_URL: z.url().or(z.literal('')).default(''),
   SUPPORT_EMAIL: z.email().optional(),
   APP_URL: z.url().default('http://localhost:5001'),
+  FRONTEND_URL: z.string().default('http://localhost:3000'),
   APP_DEEP_LINK_SCHEME: z.string().default('trfit'),
   FIREBASE_SERVICE_ACCOUNT_JSON: z
     .string()

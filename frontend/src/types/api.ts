@@ -264,7 +264,8 @@ export interface CoachAlert {
     | 'membership_expiring'
     | 'membership_overdue'
     | 'sos_no_machine'
-    | 'program_reset';
+    | 'program_reset'
+    | 'program_cycle_end';
   severity: 'red' | 'yellow' | 'info';
   athlete_id: string;
   athlete_name: string;

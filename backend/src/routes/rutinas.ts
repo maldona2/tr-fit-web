@@ -119,9 +119,12 @@ router.get('/:id', async (req, res) => {
   ).rows[0] ?? null;
 
   // Series/reps shown at approval reflect the week the athlete will run on:
-  // their current_week if a program already exists, else week 1 (fresh start).
+  // their current_week if a program already exists, else week 1 (fresh start,
+  // or a finished cycle that approval restarts).
   const stateR = await pool.query<{ current_week: number }>(
-    `SELECT current_week FROM athlete_program_state WHERE athlete_id = $1`,
+    `SELECT CASE WHEN cycle_completed_at IS NULL THEN current_week ELSE 1 END
+              AS current_week
+       FROM athlete_program_state WHERE athlete_id = $1`,
     [sk.athlete_id],
   );
   const week = stateR.rows[0]?.current_week ?? 1;

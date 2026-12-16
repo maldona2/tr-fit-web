@@ -6,6 +6,7 @@ import type {
 } from '../domain/types.js';
 import type { AiSkeletonOutput } from '../domain/schemas.js';
 import type { PoolClient } from 'pg';
+import { restartCycleIfCompleted } from './program-cycle.service.js';
 
 export interface CreateSkeletonInput {
   athleteId: string;
@@ -389,6 +390,11 @@ export async function approveSkeleton(
        ON CONFLICT (athlete_id) DO UPDATE
          SET active_skeleton_id = EXCLUDED.active_skeleton_id`,
       [athleteId, skeletonId, startDate.toISOString().slice(0, 10)]
+    );
+    await restartCycleIfCompleted(
+      client,
+      athleteId,
+      startDate.toISOString().slice(0, 10)
     );
 
     // Seed athlete_exercise_weights with NULL for every distinct exercise in slots
