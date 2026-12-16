@@ -64,4 +64,41 @@ describe('admin operations push triggers', () => {
       expect.objectContaining({}),
     );
   });
+
+  it('plain close of a pain alert calls notifyUser', async () => {
+    const coachId = await createAdmin();
+    const athleteId = await createAthlete(coachId);
+    const alert = await pool.query<{ id: string }>(
+      `INSERT INTO coach_alerts (athlete_id, coach_id, type, severity, payload)
+       VALUES ($1, $2, 'sos_pain', 'red', '{"zone":"lumbar","intensity":7}'::jsonb)
+       RETURNING id`,
+      [athleteId, coachId],
+    );
+    const tok = signToken({ id: coachId, role: 'admin' });
+    const r = await request(app)
+      .patch(`/api/admin/alerts/${alert.rows[0].id}/resolved`)
+      .set('Authorization', `Bearer ${tok}`);
+    expect(r.status).toBe(204);
+    await new Promise((res) => setTimeout(res, 50));
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+    expect(mockNotify).toHaveBeenCalledWith(athleteId, 'sos_resolved', {});
+  });
+
+  it('plain close of a non-SOS alert does not notify', async () => {
+    const coachId = await createAdmin();
+    const athleteId = await createAthlete(coachId);
+    const alert = await pool.query<{ id: string }>(
+      `INSERT INTO coach_alerts (athlete_id, coach_id, type, severity, payload)
+       VALUES ($1, $2, 'membership_overdue', 'yellow', '{}'::jsonb)
+       RETURNING id`,
+      [athleteId, coachId],
+    );
+    const tok = signToken({ id: coachId, role: 'admin' });
+    const r = await request(app)
+      .patch(`/api/admin/alerts/${alert.rows[0].id}/resolved`)
+      .set('Authorization', `Bearer ${tok}`);
+    expect(r.status).toBe(204);
+    await new Promise((res) => setTimeout(res, 50));
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
 });

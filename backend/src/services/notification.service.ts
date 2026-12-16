@@ -10,7 +10,7 @@ const DEDUP_WINDOW_HOURS: Record<NotificationType, number> = {
   session_missed: 24,
   week_start: 24,
   skeleton_approved: 1,
-  sos_resolved: 1,
+  sos_resolved: 0, // each alert is its own event; never drop the second one
   rm_test_week: 24 * 7,
   membership_expiring: 24 * 7,
   membership_expired: 24,
