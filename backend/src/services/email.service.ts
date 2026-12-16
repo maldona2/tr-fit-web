@@ -5,6 +5,7 @@ import {
   verifyTemplate,
   resetCodeTemplate,
   painAlertTemplate,
+  cycleEndTemplate,
   membershipExpiringTemplate,
   membershipExpiredTemplate,
   accountApprovedTemplate,
@@ -106,6 +107,25 @@ export async function sendCoachPainAlert(opts: {
       zone: opts.zone,
       intensity: opts.intensity,
       alertUrl,
+    }),
+  });
+}
+
+export async function sendCycleEndEmail(opts: {
+  coachEmail: string;
+  athleteName: string;
+  completed: boolean;
+}): Promise<void> {
+  const path = opts.completed ? '/admin/rutinas' : '/admin/alerts';
+  await send({
+    to: opts.coachEmail,
+    subject: opts.completed
+      ? `${opts.athleteName} terminó la semana 30: revisá su rutina nueva`
+      : `${opts.athleteName} llegó a la semana 30`,
+    html: cycleEndTemplate({
+      athleteName: opts.athleteName,
+      completed: opts.completed,
+      url: `${env.FRONTEND_URL.replace(/\/$/, '')}${path}`,
     }),
   });
 }

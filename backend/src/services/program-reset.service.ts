@@ -14,7 +14,7 @@ export async function resetProgramForGymChange(athleteId: string): Promise<void>
     await client.query(
       `UPDATE athlete_program_state
           SET current_week = 1, last_week_advanced_at = NULL, rm_test_blocking = FALSE,
-              program_reset_at = NOW()
+              program_reset_at = NOW(), cycle_completed_at = NULL
         WHERE athlete_id = $1`,
       [athleteId],
     );

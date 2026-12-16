@@ -100,7 +100,7 @@ function seedBasicFixtures(opts: {
     ],
   );
   pushHandler(
-    (s) => s.startsWith('SELECT program_week, day_of_week FROM session_logs'),
+    (s) => s.startsWith('SELECT l.program_week, l.day_of_week FROM session_logs'),
     opts.doneLogs ?? [],
   );
 }

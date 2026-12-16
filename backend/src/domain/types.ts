@@ -251,7 +251,8 @@ export interface CoachAlert {
     | 'membership_expiring'
     | 'membership_overdue'
     | 'sos_no_machine'
-    | 'program_reset';
+    | 'program_reset'
+    | 'program_cycle_end';
   severity: 'red' | 'yellow' | 'info';
   exercise_id: number | null;
   session_log_id: string | null;

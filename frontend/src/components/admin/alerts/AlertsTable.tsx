@@ -31,6 +31,7 @@ const TYPE_LABEL: Record<CoachAlert['type'], string> = {
   membership_overdue: 'Cuota vencida',
   sos_no_machine: 'SOS sin máquina',
   program_reset: 'Programa reiniciado',
+  program_cycle_end: 'Fin de ciclo',
 };
 
 function summary(a: CoachAlert): string {
@@ -39,6 +40,7 @@ function summary(a: CoachAlert): string {
     intensity?: number;
     switched_to_exercise_id?: number;
     paid_until?: string;
+    completed?: boolean;
   };
   if (a.type === 'sos_pain' && p.zone)
     return `${p.zone} ${p.intensity ?? '?'}/10 · ${a.exercise_name ?? '?'}`;
@@ -49,6 +51,10 @@ function summary(a: CoachAlert): string {
       : '';
     return until ? `Vence: ${until}` : 'Cuota';
   }
+  if (a.type === 'program_cycle_end')
+    return p.completed
+      ? 'Terminó la semana 30: revisar rutina nueva'
+      : 'Llegó a la semana 30';
   return a.exercise_name ?? '—';
 }
 
@@ -120,6 +126,16 @@ export function AlertsTable({ alerts }: Props) {
                       Ir a la Rutina
                     </Link>
                   )}
+                  {a.type === 'program_cycle_end' &&
+                    !a.resolved_at &&
+                    (a.payload as { completed?: boolean }).completed && (
+                      <Link
+                        className="whitespace-nowrap text-xs font-medium text-primary hover:underline"
+                        to="/admin/rutinas"
+                      >
+                        Ver pendientes
+                      </Link>
+                    )}
                   {!a.resolved_at && <AlertRowActions alert={a} />}
                 </div>
               </TableCell>

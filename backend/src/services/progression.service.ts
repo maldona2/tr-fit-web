@@ -16,6 +16,13 @@ import {
   type RotationRecord,
 } from './exercise-rotation.service.js';
 import { notifyUser } from './notification.service.js';
+import {
+  completeCycle,
+  LAST_PROGRAM_WEEK,
+  noteLastWeekStarted,
+  type CycleEndNotice,
+} from './program-cycle.service.js';
+import { sendCycleEndEmail } from './email.service.js';
 import logger from '../utils/logger.js';
 
 export interface ProgressionResult {
@@ -50,19 +57,23 @@ export async function runWeeklyProgressionForAthlete(
     const stateR = await client.query<{
       current_week: number;
       active_skeleton_id: string | null;
+      cycle_completed_at: Date | null;
     }>(
-      `SELECT current_week, active_skeleton_id
+      `SELECT current_week, active_skeleton_id, cycle_completed_at
          FROM athlete_program_state WHERE athlete_id = $1
          FOR UPDATE`,
       [athleteId]
     );
     const state = stateR.rows[0];
-    if (!state || !state.active_skeleton_id) {
+    // Ciclo terminado: espera que el coach apruebe la rutina nueva. Puede
+    // repetir la semana 30, pero sin subir cargas ni volver a avisar.
+    if (!state || !state.active_skeleton_id || state.cycle_completed_at) {
       await client.query('COMMIT');
+      const week = state?.active_skeleton_id ? state.current_week : 0;
       return {
         athleteId,
-        fromWeek: 0,
-        toWeek: 0,
+        fromWeek: week,
+        toWeek: week,
         compliance: 0,
         weightsBumped: [],
         rotation: null,
@@ -204,7 +215,11 @@ export async function runWeeklyProgressionForAthlete(
     }
 
     let toWeek = fromWeek;
-    if (compliance >= env.COMPLIANCE_THRESHOLD && fromWeek < 30) {
+    let cycleNotice: CycleEndNotice | null = null;
+    const weekDone = compliance >= env.COMPLIANCE_THRESHOLD;
+    if (weekDone && fromWeek === LAST_PROGRAM_WEEK) {
+      cycleNotice = await completeCycle(client, athleteId);
+    } else if (weekDone) {
       toWeek = fromWeek + 1;
       const nextCfg = await client.query<{
         is_rm_test: boolean;
@@ -224,6 +239,9 @@ export async function runWeeklyProgressionForAthlete(
           WHERE athlete_id = $3`,
         [toWeek, blocking, athleteId]
       );
+      if (toWeek === LAST_PROGRAM_WEEK) {
+        cycleNotice = await noteLastWeekStarted(client, athleteId);
+      }
     }
 
     // Variación cada 2 semanas de programa: al entrar a la semana 3, 5, 7…
@@ -257,6 +275,11 @@ export async function runWeeklyProgressionForAthlete(
     );
 
     await client.query('COMMIT');
+    if (cycleNotice) {
+      void sendCycleEndEmail(cycleNotice).catch((err) =>
+        logger.error({ err, athleteId }, 'cycle end email failed')
+      );
+    }
     if (rotation) {
       void notifyUser(athleteId, 'exercise_rotated', {
         from: rotation.from_name,

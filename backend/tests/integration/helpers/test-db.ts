@@ -131,7 +131,14 @@ export async function ensureMigrated(): Promise<void> {
                WHERE table_schema = 'public'
                  AND table_name = 'payments'
                  AND column_name = 'period_months'
-            ) AS pay_period_months`
+            ) AS pay_period_months,
+            EXISTS (
+              SELECT 1
+                FROM information_schema.columns
+               WHERE table_schema = 'public'
+                 AND table_name = 'athlete_program_state'
+                 AND column_name = 'cycle_completed_at'
+            ) AS cycle_completed_at`
   );
   if (
     !r.rows[0].e ||
@@ -145,7 +152,8 @@ export async function ensureMigrated(): Promise<void> {
     !r.rows[0].pay_kind ||
     !r.rows[0].community_shadow ||
     !r.rows[0].exercise_default_series ||
-    !r.rows[0].pay_period_months
+    !r.rows[0].pay_period_months ||
+    !r.rows[0].cycle_completed_at
   ) {
     execSync('npm run db:migrate', { stdio: 'inherit', env: childEnv });
   }
