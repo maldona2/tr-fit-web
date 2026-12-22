@@ -574,3 +574,44 @@ export async function finishSession(
   await closeWeekIfComplete(athleteId);
   return summary;
 }
+
+/**
+ * Cancela una sesión sin terminar: es como si nunca hubiera empezado, así que
+ * el día queda pendiente. Las series se borran con ella porque el motor y la
+ * progresión leen set_logs por atleta + semana y las contarían dos veces al
+ * rehacer el día.
+ */
+export async function cancelSession(
+  sessionId: string,
+  athleteId: string,
+): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const r = await client.query<{
+      athlete_id: string; finished_at: string | null;
+    }>(
+      `SELECT athlete_id, finished_at FROM session_logs WHERE id = $1 FOR UPDATE`,
+      [sessionId],
+    );
+    const session = r.rows[0];
+    if (!session || session.athlete_id !== athleteId) {
+      throw new SessionError('not_found');
+    }
+    if (session.finished_at) {
+      throw new SessionError('already_finished');
+    }
+    await client.query(
+      `UPDATE coach_alerts SET session_log_id = NULL WHERE session_log_id = $1`,
+      [sessionId],
+    );
+    await client.query(`DELETE FROM set_logs WHERE session_log_id = $1`, [sessionId]);
+    await client.query(`DELETE FROM session_logs WHERE id = $1`, [sessionId]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}

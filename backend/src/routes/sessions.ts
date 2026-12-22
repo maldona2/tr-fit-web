@@ -5,7 +5,7 @@ import {
   startSessionPayload, setLogPayload, syncPayload, finishSessionPayload,
 } from '../domain/schemas.js';
 import {
-  startSession, logSet, finishSession, getActive, SessionError,
+  startSession, logSet, finishSession, cancelSession, getActive, SessionError,
 } from '../services/session.service.js';
 import { syncSets } from '../services/sync.service.js';
 
@@ -62,6 +62,19 @@ router.patch('/:id/finish', async (req: Request, res: Response) => {
       parsed.data.note,
     );
     return res.status(200).json({ summary });
+  } catch (e) {
+    if (e instanceof SessionError) {
+      if (e.reason === 'not_found') return res.status(404).json({ error: 'not_found' });
+      if (e.reason === 'already_finished') return res.status(409).json({ error: 'already_finished' });
+    }
+    throw e;
+  }
+});
+
+router.delete('/:id', async (req: Request, res: Response) => {
+  try {
+    await cancelSession(req.params.id, req.user!.id);
+    return res.status(204).end();
   } catch (e) {
     if (e instanceof SessionError) {
       if (e.reason === 'not_found') return res.status(404).json({ error: 'not_found' });
