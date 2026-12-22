@@ -47,12 +47,16 @@ export async function syncSets(
       continue;
     }
 
+    // FOR SHARE: ver logSet. Sin sesión (cancelada recién) no inserta nada.
     const r = await pool.query<{ id: string; synced_at: string }>(
       `INSERT INTO set_logs
          (athlete_id, exercise_id, week, day_of_week, set_index,
           value, unit, reps, completed, rpe, drop_index,
           session_log_id, client_id, client_ts)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       SELECT $1::uuid, $2::int, $3::int, $4::int, $5::int, $6::numeric,
+              $7::text, $8::int, $9::boolean, $10::numeric, $11::int,
+              s.id, $13::uuid, $14::timestamptz
+         FROM session_logs s WHERE s.id = $12 FOR SHARE
        ON CONFLICT (client_id) WHERE client_id IS NOT NULL DO UPDATE SET
          value = EXCLUDED.value,
          unit = EXCLUDED.unit,
@@ -67,6 +71,10 @@ export async function syncSets(
        set.set_index, set.value, set.unit, set.reps, set.completed,
        set.rpe ?? null, set.drop_index ?? null, sessionId, set.client_id, set.client_ts],
     );
+    if (!r.rows[0]) {
+      result.conflicts.push({ clientId: set.client_id, reason: 'not_found' });
+      continue;
+    }
     // Sin esto el set offline quedaba en set_logs pero el próximo swap /
     // sesión abría en "— kg" (reporte máquina ocupada, 2026-11-23).
     await seedExerciseWeight(athleteId, set);

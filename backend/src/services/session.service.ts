@@ -204,12 +204,18 @@ export async function logSet(
     throw new SessionError('session_finished');
   }
 
+  // La fila sale de session_logs con FOR SHARE para que una cancelación
+  // simultánea no deje la serie huérfana (session_log_id no tiene FK): si la
+  // sesión se borró después del chequeo de arriba, no inserta nada.
   const r = await pool.query<{ id: string; was_insert: boolean }>(
     `INSERT INTO set_logs
        (athlete_id, exercise_id, week, day_of_week, set_index,
         value, unit, reps, completed, rpe, drop_index,
         session_log_id, client_id, client_ts)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     SELECT $1::uuid, $2::int, $3::int, $4::int, $5::int, $6::numeric,
+            $7::text, $8::int, $9::boolean, $10::numeric, $11::int,
+            s.id, $13::uuid, $14::timestamptz
+       FROM session_logs s WHERE s.id = $12 FOR SHARE
      ON CONFLICT (client_id) WHERE client_id IS NOT NULL DO UPDATE SET
        value = EXCLUDED.value,
        unit = EXCLUDED.unit,
@@ -224,6 +230,7 @@ export async function logSet(
      payload.completed, payload.rpe ?? null, payload.drop_index ?? null,
      sessionId, payload.client_id, payload.client_ts],
   );
+  if (!r.rows[0]) throw new SessionError('not_found');
 
   await pool.query(
     // Count DISTINCT planned series (exercise_id + set_index), not raw rows, so
