@@ -147,3 +147,89 @@ it('POST /api/sessions ignores the client day and starts the pending one', async
   expect(r.status).toBe(201);
   expect(r.body.expectedDay).toBe(1);
 });
+
+describe('DELETE /api/sessions/:id', () => {
+  const auth = (tok: string) => ({ Authorization: `Bearer ${tok}` });
+  const start = (tok: string) =>
+    request(app).post('/api/sessions').set(auth(tok))
+      .send({ day_of_week: 1, client_id: randomUUID() });
+  const cancel = (tok: string, id: string) =>
+    request(app).delete(`/api/sessions/${id}`).set(auth(tok));
+  const logOne = (tok: string, id: string, exerciseId: number) =>
+    request(app).post(`/api/sessions/${id}/sets`).set(auth(tok)).send({
+      exercise_id: exerciseId, set_index: 1, value: 80, unit: 'kg', reps: 8,
+      completed: true, client_id: randomUUID(),
+      client_ts: new Date().toISOString(),
+    });
+  const counts = async (id: string) => {
+    const r = await pool.query<{ sessions: number; sets: number }>(
+      `SELECT (SELECT COUNT(*)::int FROM session_logs WHERE id = $1) AS sessions,
+              (SELECT COUNT(*)::int FROM set_logs WHERE session_log_id = $1) AS sets`,
+      [id],
+    );
+    return r.rows[0];
+  };
+
+  it('frees the day: drops session and sets, same day can start again', async () => {
+    const { tok, principalId } = await setup();
+    const s = await start(tok);
+    expect((await logOne(tok, s.body.sessionId, principalId)).status).toBe(201);
+
+    expect((await cancel(tok, s.body.sessionId)).status).toBe(204);
+    expect(await counts(s.body.sessionId)).toEqual({ sessions: 0, sets: 0 });
+
+    const active = await request(app).get('/api/sessions/active').set(auth(tok));
+    expect(active.body.session).toBeNull();
+
+    const again = await start(tok);
+    expect(again.status).toBe(201);
+    expect(again.body.expectedDay).toBe(s.body.expectedDay);
+  });
+
+  it('keeps a coach alert raised during the session', async () => {
+    const { ath, tok } = await setup();
+    const s = await start(tok);
+    await pool.query(
+      `INSERT INTO coach_alerts (athlete_id, coach_id, type, severity, session_log_id)
+       SELECT $1, coach_id, 'sos_pain', 'red', $2
+         FROM athlete_profiles WHERE user_id = $1`,
+      [ath, s.body.sessionId],
+    );
+    expect((await cancel(tok, s.body.sessionId)).status).toBe(204);
+    const a = await pool.query(
+      `SELECT session_log_id FROM coach_alerts WHERE athlete_id = $1`, [ath],
+    );
+    expect(a.rows).toEqual([{ session_log_id: null }]);
+  });
+
+  it('rejects a set that arrives after the cancel', async () => {
+    const { tok, principalId } = await setup();
+    const s = await start(tok);
+    expect((await cancel(tok, s.body.sessionId)).status).toBe(204);
+    expect((await logOne(tok, s.body.sessionId, principalId)).status).toBe(404);
+    expect((await counts(s.body.sessionId)).sets).toBe(0);
+  });
+
+  it('409 on a finished session, which stays', async () => {
+    const { tok } = await setup();
+    const s = await start(tok);
+    await request(app).patch(`/api/sessions/${s.body.sessionId}/finish`)
+      .set(auth(tok)).send({ fatigue_rating: 'normal' });
+    const d = await cancel(tok, s.body.sessionId);
+    expect(d.status).toBe(409);
+    expect(d.body).toEqual({ error: 'already_finished' });
+    expect((await counts(s.body.sessionId)).sessions).toBe(1);
+  });
+
+  it("404 on another athlete's session, which stays", async () => {
+    const { tok } = await setup();
+    const s = await start(tok);
+    const other = signToken({
+      id: await createAthlete(await createAdmin()), role: 'athlete',
+    });
+    const d = await cancel(other, s.body.sessionId);
+    expect(d.status).toBe(404);
+    expect(d.body).toEqual({ error: 'not_found' });
+    expect((await counts(s.body.sessionId)).sessions).toBe(1);
+  });
+});
