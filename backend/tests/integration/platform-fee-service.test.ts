@@ -241,6 +241,47 @@ describe('platform fee service', () => {
     expect(rows[0].in_real).toBe(true);
   });
 
+  it('keeps money collected this month in Real after the athlete pauses or goes on vacation', async () => {
+    const coach = await createAdmin();
+    const paused = await createAthlete(coach);
+    const onVacation = await createAthlete(coach);
+    const neverPaid = await createAthlete(coach);
+    for (const a of [paused, onVacation]) {
+      await setAthleteMonthlyFee(a, 61000, coach);
+      await registerPayment(a, {
+        amount: 61000,
+        method: 'transfer',
+        paidAt: '2026-06-05',
+        recordedBy: coach,
+      });
+    }
+    await pool.query(
+      `UPDATE memberships SET status = 'paused', paused_at = now() WHERE user_id = $1`,
+      [paused]
+    );
+    await pool.query(
+      `UPDATE memberships SET status = 'vacation' WHERE user_id = $1`,
+      [onVacation]
+    );
+    // Paused with no payment this month: still off the books.
+    await pool.query(
+      `UPDATE memberships SET status = 'paused', paused_at = now() WHERE user_id = $1`,
+      [neverPaid]
+    );
+
+    const june = await getAthleteBillingRevenue('2026-06-20');
+    expect(june.realArs).toBe(122000);
+    expect(june.realCount).toBe(2);
+
+    const rows = await getAthleteBillingBreakdown('2026-06-20');
+    expect(rows.map((r) => r.billed_ars)).toEqual([61000, 61000]);
+
+    // Next month nothing was collected from them: back out of both pools.
+    const july = await getAthleteBillingRevenue('2026-07-20');
+    expect(july.realArs).toBe(0);
+    expect(july.estimatedCount).toBe(0);
+  });
+
   it('records payment against the invoice (current) month', async () => {
     const coach = await createAdmin();
     await createAthlete(coach);

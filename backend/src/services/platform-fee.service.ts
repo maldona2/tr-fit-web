@@ -250,12 +250,16 @@ const BILLING_FROM = `
        ) pl ON true
       WHERE u.role = 'athlete'
         AND u.status = 'approved'
-        AND m.status NOT IN ('cancelled', 'paused', 'vacation')`;
+        AND (m.status NOT IN ('cancelled', 'paused', 'vacation')
+             -- A cuota collected this month stays billed even if the athlete
+             -- paused or went on vacation afterwards.
+             OR (m.status IN ('paused', 'vacation') AND ptm.amount IS NOT NULL))`;
 
 /**
  * Estimated pool: approved athletes with a membership that is still on the
  * books (not cancelled/paused/vacation) — includes expired and mid-month actives who
- * have not renewed yet.
+ * have not renewed yet. Paused/vacation athletes who paid a cuota this month stay
+ * in until the month ends, so pausing never erases money already collected.
  *
  * Real / 4% pool: money invoiced this calendar month (see BILLED_EXPR). Prepaid
  * leftover months stay covered for access (in_real) but do not enter the 4%.
