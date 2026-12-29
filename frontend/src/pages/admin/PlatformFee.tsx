@@ -10,6 +10,7 @@ import {
   useUpdatePlatformFeeConfig,
   useApplyAdjustment,
   useFeeLog,
+  useAdjustmentLog,
   useMarkPlatformFeePaid,
   useAthleteBillingBreakdown,
   type BillingPhase,
@@ -29,6 +30,7 @@ export default function PlatformFee() {
   const applyAdjustment = useApplyAdjustment();
   const markPaid = useMarkPlatformFeePaid();
   const { data: feeLog } = useFeeLog();
+  const { data: adjustments } = useAdjustmentLog();
   const { data: breakdown } = useAthleteBillingBreakdown();
   const { data: community } = useCommunitySummary();
 
@@ -399,6 +401,59 @@ export default function PlatformFee() {
         <div className="text-muted-foreground">
           Fecha: {fmtShortDate(summary.next_adjustment_date)} · dólar de
           referencia actual: {config.reference_usd}
+        </div>
+
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[420px] text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase text-muted-foreground">
+                <th className="py-1">Fecha</th>
+                <th className="py-1 text-right">Dólar anterior</th>
+                <th className="py-1 text-right">Dólar nuevo</th>
+                <th className="py-1 text-right">Variación</th>
+                <th className="py-1 text-right">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-border font-medium">
+                <td className="py-1.5">
+                  {fmtShortDate(summary.next_adjustment_date)}
+                </td>
+                <td className="py-1.5 text-right tabular-nums">
+                  {config.reference_usd}
+                </td>
+                <td className="py-1.5 text-right text-muted-foreground">—</td>
+                <td className="py-1.5 text-right text-muted-foreground">—</td>
+                <td className="py-1.5 text-right">
+                  <span className="inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                    {summary.adjustment_due ? 'Pendiente' : 'Próximo'}
+                  </span>
+                </td>
+              </tr>
+              {(adjustments ?? []).map((a) => (
+                <tr key={a.id} className="border-t border-border">
+                  <td className="py-1.5">
+                    {a.estimated
+                      ? monthYearLabel(a.applied_at)
+                      : fmtShortDate(a.applied_at)}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums">
+                    {a.from_usd}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums">{a.to_usd}</td>
+                  <td className="py-1.5 text-right tabular-nums">
+                    {a.to_usd >= a.from_usd ? '+' : ''}
+                    {((a.to_usd / a.from_usd - 1) * 100).toFixed(1)}%
+                  </td>
+                  <td className="py-1.5 text-right">
+                    <span className="inline-flex rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      Aplicado
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
         {isSuper && (

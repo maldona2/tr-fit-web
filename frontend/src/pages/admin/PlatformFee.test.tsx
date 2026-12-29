@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   },
   history: [] as Array<Record<string, string | number | null>>,
   breakdown: [] as Array<Record<string, string | number | boolean>>,
+  adjustments: [] as Array<Record<string, string | number | boolean>>,
   markPaid: vi.fn(),
   communityFee: 30000,
   communityEnabled: true,
@@ -78,6 +79,7 @@ vi.mock('@/hooks/usePlatformFee', () => ({
   }),
   useApplyAdjustment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useFeeLog: () => ({ data: [] }),
+  useAdjustmentLog: () => ({ data: mocks.adjustments }),
   useAthleteBillingBreakdown: () => ({ data: mocks.breakdown }),
   useMarkPlatformFeePaid: () => ({
     mutateAsync: mocks.markPaid,
@@ -206,6 +208,24 @@ describe('platform fee payment status', () => {
     expect(
       screen.queryByRole('button', { name: 'Marcar como pagado' })
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the adjustment log and the next adjustment to the coach', () => {
+    mocks.role = 'admin';
+    mocks.adjustments = [
+      {
+        id: 'a1',
+        applied_at: '2026-07-02T15:00:00.000Z',
+        from_usd: 1300,
+        to_usd: 1420,
+        estimated: false,
+      },
+    ];
+    render(<PlatformFee />);
+    expect(screen.getByText('Próximo')).toBeInTheDocument();
+    expect(screen.getByText('Aplicado')).toBeInTheDocument();
+    expect(screen.getByText('+9.2%')).toBeInTheDocument();
+    mocks.adjustments = [];
   });
 
   it('shows the payment status in monthly history', () => {

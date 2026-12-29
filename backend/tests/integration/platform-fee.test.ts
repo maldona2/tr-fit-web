@@ -71,6 +71,18 @@ describe('platform-fee routes', () => {
     expect(adj.status).toBe(200);
     expect(adj.body.config.reference_usd).toBe(1500);
     expect(adj.body.config.next_adjustment_date).toBe('2027-01-01');
+
+    // The coach (admin) can read the adjustment record.
+    const coachTok = signToken({ id: await createAdmin(), role: 'admin' });
+    const log = await request(app)
+      .get('/api/platform-fee/adjustments')
+      .set('Authorization', `Bearer ${coachTok}`);
+    expect(log.status).toBe(200);
+    expect(log.body[0]).toMatchObject({
+      from_usd: 1420,
+      to_usd: 1500,
+      estimated: false,
+    });
   });
 
   it('superadmin can switch to testflight phase (50% base, no share)', async () => {

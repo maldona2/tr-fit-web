@@ -11,6 +11,7 @@ import {
   previewAdjustment,
   applyAdjustment,
   getFeeLog,
+  getAdjustmentLog,
   getCurrentPayment,
   recordCurrentPayment,
   getAthleteBillingBreakdown,
@@ -48,6 +49,10 @@ router.get('/breakdown', async (_req, res) => {
 
 router.get('/fee-log', async (_req, res) => {
   res.json(await getFeeLog());
+});
+
+router.get('/adjustments', async (_req, res) => {
+  res.json(await getAdjustmentLog());
 });
 
 const configBody = z.object({

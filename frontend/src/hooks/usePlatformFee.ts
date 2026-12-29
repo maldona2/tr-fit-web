@@ -113,6 +113,25 @@ export function useAthleteBillingBreakdown() {
   });
 }
 
+export interface AdjustmentLogRow {
+  id: string;
+  applied_at: string;
+  from_usd: number;
+  to_usd: number;
+  /** Backfilled from monthly snapshots: only the month is reliable. */
+  estimated: boolean;
+}
+
+export function useAdjustmentLog() {
+  return useQuery({
+    queryKey: ['platform-fee', 'adjustments'],
+    queryFn: async () => {
+      const r = await api.get<AdjustmentLogRow[]>('/platform-fee/adjustments');
+      return r.data;
+    },
+  });
+}
+
 export function useFeeLog() {
   return useQuery({
     queryKey: ['platform-fee', 'fee-log'],

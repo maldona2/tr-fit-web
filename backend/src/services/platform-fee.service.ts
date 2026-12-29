@@ -692,6 +692,13 @@ export async function applyAdjustment(
         newThreshold,
       ]
     );
+    // Same transaction as the config change: an adjustment is never applied
+    // without its record (the coach sees this log).
+    await client.query(
+      `INSERT INTO admin_audit_log (type, actor, target, meta)
+       VALUES ('platform_fee_adjusted', 'superadmin', 'platform_fee', $1)`,
+      [JSON.stringify({ from_usd: cfg.reference_usd, to_usd: currentUsd })]
+    );
     await client.query('COMMIT');
   } catch (e) {
     await client.query('ROLLBACK');
@@ -807,6 +814,39 @@ export async function getHistory(limit = 24): Promise<PlatformFeeHistoryRow[]> {
     paid_total_ars:
       row.paid_total_ars === null ? null : Number(row.paid_total_ars),
     paid_at: row.paid_at === null ? null : new Date(row.paid_at).toISOString(),
+  }));
+}
+
+export interface AdjustmentLogRow {
+  id: string;
+  applied_at: string;
+  from_usd: number;
+  to_usd: number;
+  /** Backfilled from monthly snapshots: only the month is reliable. */
+  estimated: boolean;
+}
+
+export async function getAdjustmentLog(
+  limit = 50
+): Promise<AdjustmentLogRow[]> {
+  const r = await pool.query<{
+    id: string;
+    meta: { from_usd: number; to_usd: number; estimated?: boolean };
+    created_at: Date | string;
+  }>(
+    `SELECT id, meta, created_at
+       FROM admin_audit_log
+      WHERE type = 'platform_fee_adjusted'
+      ORDER BY created_at DESC
+      LIMIT $1`,
+    [limit]
+  );
+  return r.rows.map((row) => ({
+    id: row.id,
+    applied_at: new Date(row.created_at).toISOString(),
+    from_usd: Number(row.meta.from_usd),
+    to_usd: Number(row.meta.to_usd),
+    estimated: row.meta.estimated === true,
   }));
 }
 
