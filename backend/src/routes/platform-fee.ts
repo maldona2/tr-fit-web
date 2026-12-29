@@ -55,9 +55,9 @@ router.get('/adjustments', async (_req, res) => {
   res.json(await getAdjustmentLog());
 });
 
+// base_fee_ars and reference_usd are deliberately absent: they only move
+// together through POST /adjust, which also records the adjustment.
 const configBody = z.object({
-  base_fee_ars: z.number().nonnegative().optional(),
-  reference_usd: z.number().positive().optional(),
   current_usd: z.number().positive().optional(),
   price_per_athlete_ars: z.number().nonnegative().optional(),
   revenue_share_pct: z.number().min(0).max(100).optional(),
