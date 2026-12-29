@@ -426,6 +426,7 @@ export type AuditType =
   | 'membership_resumed'
   | 'membership_vacation'
   | 'athlete_fee_changed'
+  | 'platform_fee_adjusted'
   | 'athlete_rm_changed'
   | 'athlete_weight_changed'
   | 'program_week_set'
