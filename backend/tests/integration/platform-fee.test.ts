@@ -64,6 +64,14 @@ describe('platform-fee routes', () => {
     expect(upd.status).toBe(200);
     expect(upd.body.price_per_athlete_ars).toBe(30000);
 
+    // The base fee is not editable by hand: only the dollar adjustment moves it.
+    const manual = await request(app)
+      .put('/api/platform-fee/config')
+      .set('Authorization', `Bearer ${tok}`)
+      .send({ base_fee_ars: 1, reference_usd: 1 });
+    expect(manual.body.base_fee_ars).toBe(105000);
+    expect(manual.body.reference_usd).toBe(1420);
+
     const adj = await request(app)
       .post('/api/platform-fee/adjust')
       .set('Authorization', `Bearer ${tok}`)

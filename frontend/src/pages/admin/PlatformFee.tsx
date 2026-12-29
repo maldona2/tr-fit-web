@@ -693,7 +693,6 @@ function ConfigEditor({
 }) {
   const [price, setPrice] = useState(String(config.price_per_athlete_ars));
   const [pct, setPct] = useState(String(config.revenue_share_pct));
-  const [base, setBase] = useState(String(config.base_fee_ars));
   const [interval, setInterval] = useState(
     String(config.adjustment_interval_months)
   );
@@ -720,15 +719,13 @@ function ConfigEditor({
         Configuración (superadmin)
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col text-xs text-muted-foreground">
+        <div className="flex flex-col text-xs text-muted-foreground">
           Fee base (ARS)
-          <input
-            type="number"
-            value={base}
-            onChange={(e) => setBase(e.target.value)}
-            className={field}
-          />
-        </label>
+          <span className="mt-1 flex h-9 items-center text-sm tabular-nums text-foreground">
+            {fmtARS(config.base_fee_ars)}
+          </span>
+          <span>Solo cambia con el ajuste por dólar.</span>
+        </div>
         <label className="flex flex-col text-xs text-muted-foreground">
           Precio por atleta (ARS)
           <input
@@ -833,7 +830,6 @@ function ConfigEditor({
         type="button"
         onClick={() =>
           onSave({
-            base_fee_ars: Number(base),
             price_per_athlete_ars: Number(price),
             revenue_share_pct: Number(pct),
             adjustment_interval_months: Number(interval),
